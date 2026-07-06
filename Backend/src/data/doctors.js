@@ -1,0 +1,42 @@
+export const doctors = [
+  {
+    id: 'doc-1001',
+    name: 'Dr. Aris Thorne',
+    specialization: 'General Surgery',
+    availability: true,
+    workingHours: { start: '07:00', end: '15:00' },
+    dailyLimitHours: 8,
+  },
+  {
+    id: 'doc-1002',
+    name: 'Dr. Maya Patel',
+    specialization: 'Orthopedic Surgery',
+    availability: true,
+    workingHours: { start: '08:00', end: '16:00' },
+    dailyLimitHours: 8,
+  },
+  {
+    id: 'doc-1003',
+    name: 'Dr. Ethan Ross',
+    specialization: 'Cardiothoracic Surgery',
+    availability: true,
+    workingHours: { start: '06:30', end: '14:30' },
+    dailyLimitHours: 8,
+  },
+  {
+    id: 'doc-1004',
+    name: 'Dr. Lena Wu',
+    specialization: 'Neurosurgery',
+    availability: false,
+    workingHours: { start: '09:00', end: '17:00' },
+    dailyLimitHours: 8,
+  },
+  {
+    id: 'doc-1005',
+    name: 'Dr. Omar Khan',
+    specialization: 'General Surgery',
+    availability: true,
+    workingHours: { start: '10:00', end: '18:00' },
+    dailyLimitHours: 8,
+  },
+]

@@ -5,6 +5,7 @@ import Container from '../../components/common/Container'
 import SiteNavbar from '../../components/layout/SiteNavbar'
 import SchedulerFormSection from '../../components/scheduler/SchedulerFormSection'
 import SchedulerResultPanel from '../../components/scheduler/SchedulerResultPanel'
+import { getApiErrorMessage } from '../../services/api'
 import {
   algorithmOptions,
   defaultSchedulerForm,
@@ -12,24 +13,24 @@ import {
   priorityOptions,
   surgeryTypeOptions,
 } from '../../constants/schedulerOptions'
-import { equipment as equipmentCatalog } from '../../services/mockData'
 import { getDoctors } from '../../services/doctorService'
-import { getEquipmentCatalog } from '../../services/equipmentService'
+import { getEquipment } from '../../services/equipmentService'
 import { getRooms } from '../../services/roomService'
-import { generateSchedule } from '../../services/scheduleService'
+import { createSchedule } from '../../services/scheduleService'
 
 const initialState = {
   status: 'idle',
   error: '',
   successMessage: '',
   schedule: null,
+  statistics: null,
 }
 
 function SchedulerPage() {
   const [formData, setFormData] = useState(defaultSchedulerForm)
   const [doctors, setDoctors] = useState([])
   const [rooms, setRooms] = useState([])
-  const [equipment, setEquipment] = useState(equipmentCatalog)
+  const [equipment, setEquipment] = useState([])
   const [loadingMetadata, setLoadingMetadata] = useState(true)
   const [submission, setSubmission] = useState(initialState)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -37,15 +38,22 @@ function SchedulerPage() {
   useEffect(() => {
     let isMounted = true
 
-    Promise.all([getDoctors(), getRooms(), getEquipmentCatalog()])
+    Promise.all([getDoctors(), getRooms(), getEquipment()])
       .then(([doctorResponse, roomResponse, equipmentResponse]) => {
         if (!isMounted) {
           return
         }
 
         setDoctors(doctorResponse.data.doctors)
-        setRooms(roomResponse.data.rooms)
-        setEquipment(equipmentResponse.data.equipment)
+        setRooms(
+          roomResponse.data.rooms.map((room) => ({
+            ...room,
+            name: room.roomNumber,
+            wing: room.availability ? 'Available' : 'Unavailable',
+            status: room.availability ? 'Available' : 'Unavailable',
+          })),
+        )
+        setEquipment(equipmentResponse.data.equipment.map((item) => item.name))
         setLoadingMetadata(false)
       })
       .catch(() => {
@@ -59,6 +67,7 @@ function SchedulerPage() {
           error: 'Unable to load scheduling data. Please try again.',
           successMessage: '',
           schedule: null,
+          statistics: null,
         })
       })
 
@@ -66,9 +75,6 @@ function SchedulerPage() {
       isMounted = false
     }
   }, [])
-
-  const selectedDoctor = doctors.find((doctor) => doctor.id === formData.surgeonId)
-  const selectedRoom = rooms.find((room) => room.id === formData.roomId)
 
   const updateField = (field, value) => {
     setFormData((current) => ({ ...current, [field]: value }))
@@ -112,6 +118,7 @@ function SchedulerPage() {
         error: 'Please complete the required fields before generating a schedule.',
         successMessage: '',
         schedule: null,
+          statistics: null,
       })
       return
     }
@@ -121,32 +128,33 @@ function SchedulerPage() {
       error: '',
       successMessage: '',
       schedule: null,
+      statistics: null,
     })
 
     try {
-      const response = await generateSchedule(
+      const response = await createSchedule(
         {
           ...formData,
           algorithmLabel:
             algorithmOptions.find((option) => option.value === formData.algorithm)?.label ?? formData.algorithm,
         },
-        selectedDoctor,
-        selectedRoom,
-        formData.equipment,
       )
 
       setSubmission({
         status: 'success',
         error: '',
-        successMessage: response.data.message,
+        successMessage: response.message,
         schedule: response.data.schedule,
+        statistics: response.data.statistics,
       })
-    } catch {
+    } catch (error) {
+      const errorMessage = getApiErrorMessage(error, 'Unable to generate schedule. Please review the inputs and try again.')
       setSubmission({
         status: 'error',
-        error: 'Unable to generate schedule. Please review the inputs and try again.',
+        error: errorMessage,
         successMessage: '',
         schedule: null,
+        statistics: null,
       })
     }
   }

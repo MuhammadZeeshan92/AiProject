@@ -1,6 +1,6 @@
-import { createMockResponse } from './mockClient'
-import { equipment } from './mockData'
+import { apiClient } from './api'
 
-export function getEquipmentCatalog() {
-  return createMockResponse({ equipment })
+export async function getEquipment() {
+  const response = await apiClient.get('/equipment')
+  return response.data
 }

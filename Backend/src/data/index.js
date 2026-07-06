@@ -1,0 +1,6 @@
+export { doctors } from './doctors.js'
+export { patients } from './patients.js'
+export { surgeries } from './surgeries.js'
+export { operatingRooms } from './operatingRooms.js'
+export { equipment } from './equipment.js'
+export { schedules } from './schedules.js'
