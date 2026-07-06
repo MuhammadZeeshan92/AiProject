@@ -7,9 +7,19 @@ function revise(domains, xi, xj, assignment, problem) {
   const neighborDomain = domains[xj] || []
 
   for (const value of currentDomain) {
-    const hasSupport = neighborDomain.some((neighborValue) => {
-      return isValueCompatible(xi, value, { ...assignment, [xj]: neighborValue }, problem)
-    })
+    const hasSupport = neighborDomain.some((neighborValue) =>
+      !problem.graph.get(xi)?.has(xj)
+        ? true
+        : isValueCompatible(
+          xi,
+          value,
+          {
+            ...assignment,
+            [xj]: neighborValue,
+          },
+          problem,
+        )
+    )
 
     if (hasSupport) {
       revisedDomain.push(value)
@@ -28,9 +38,12 @@ export function applyAC3(domains, assignment, problem) {
   )
 
   const queue = []
+
   for (const [variableId, neighbors] of problem.graph.entries()) {
     for (const neighborId of neighbors) {
-      queue.push([variableId, neighborId])
+      if (variableId !== neighborId) {
+        queue.push([variableId, neighborId])
+      }
     }
   }
 

@@ -55,6 +55,7 @@ export const defaultSchedulerForm = {
   assistantSurgeon: '',
   roomId: '',
   equipment: [],
+  requiredSpecialization: '',
   algorithm: algorithmOptions[0].value,
   algorithmLabel: algorithmOptions[0].label,
 }

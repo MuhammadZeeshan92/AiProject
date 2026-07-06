@@ -8,24 +8,25 @@ export function chooseMostRestrictedVariable(problem, domains, assignment) {
     return null
   }
 
-  const ranked = [...variables].sort((first, second) => {
-    const firstSize = domains[first]?.length ?? 0
-    const secondSize = domains[second]?.length ?? 0
+  return variables.reduce((best, current) => {
+    const bestSize = domains[best]?.length ?? Infinity
+    const currentSize = domains[current]?.length ?? Infinity
 
-    if (firstSize !== secondSize) {
-      return firstSize - secondSize
+    if (currentSize < bestSize) {
+      return current
     }
 
-    return first.localeCompare(second)
+    if (currentSize > bestSize) {
+      return best
+    }
+
+    const bestDegree = problem.graph.get(best)?.size ?? 0
+    const currentDegree = problem.graph.get(current)?.size ?? 0
+
+    if (currentDegree > bestDegree) {
+      return current
+    }
+
+    return best
   })
-
-  if (ranked.length > 1) {
-    const bestSize = domains[ranked[0]]?.length ?? 0
-    const tied = ranked.filter((variable) => (domains[variable]?.length ?? 0) === bestSize)
-    if (tied.length > 1) {
-      return chooseHighestDegreeVariable(problem, domains, assignment, tied)
-    }
-  }
-
-  return ranked[0] || null
 }

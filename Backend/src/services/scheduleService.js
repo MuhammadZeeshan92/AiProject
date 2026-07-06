@@ -18,29 +18,36 @@ export function generateSchedule(payload) {
   }
 
   const result = runSchedulerEngine(payload)
-  const primarySchedule = result.schedule[0] || null
 
-  const schedule = {
-    id: generateId('sched'),
-    patient: primarySchedule?.patient,
-    surgeon: primarySchedule?.surgeon,
-    room: primarySchedule?.room,
-    surgery: primarySchedule?.surgery,
-    equipment: primarySchedule?.equipment,
-    date: primarySchedule?.date,
-    timeSlot: primarySchedule?.timeSlot,
-    algorithm: primarySchedule?.algorithm,
-    status: 'scheduled',
-    notes: primarySchedule?.notes || [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }
+  // Build a persisted record for every scheduled surgery and store them all
+  const savedSchedules = result.schedule.map((s) => {
+    const record = {
+      id: generateId('sched'),
+      patient: s.patient,
+      surgeon: s.surgeon,
+      room: s.room,
+      surgery: s.surgery,
+      equipment: s.equipment,
+      date: s.date,
+      timeSlot: s.timeSlot,
+      algorithm: s.algorithm,
+      status: 'scheduled',
+      notes: s.notes || [],
+      validation: s.validation || {},
+      score: s.score || 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    schedules.push(record)
+    return record
+  })
 
-  schedules.push(schedule)
   return {
-    schedule,
-    statistics: result.statistics,
-  }
+  schedules: savedSchedules,
+  schedule: savedSchedules[0] || null,
+  unschedulable: result.unschedulable,
+  statistics: result.statistics,
+}
 }
 
 export function updateSchedule(id, payload) {

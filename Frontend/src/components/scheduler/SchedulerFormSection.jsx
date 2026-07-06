@@ -15,13 +15,14 @@ function SchedulerFormSection({
   genderOptions,
   priorityOptions,
   surgeryTypeOptions,
-  algorithmOptions,
+  algorithmOptions, // kept in signature for backwards compat — not rendered here
 }) {
   const selectedDoctor = doctors.find((doctor) => doctor.id === formData.surgeonId)
   const selectedRoom = rooms.find((room) => room.id === formData.roomId)
 
   return (
     <div className="space-y-6">
+      {/* Patient Information */}
       <SurfaceCard className="p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="h-8 w-1 rounded-full bg-emerald-700" />
@@ -73,6 +74,7 @@ function SchedulerFormSection({
         </div>
       </SurfaceCard>
 
+      {/* Surgery Information */}
       <SurfaceCard className="p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="h-8 w-1 rounded-full bg-brand-600" />
@@ -122,19 +124,23 @@ function SchedulerFormSection({
         </div>
       </SurfaceCard>
 
+      {/* Surgeon & OR Selection */}
       <SurfaceCard className="p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="h-8 w-1 rounded-full bg-emerald-700" />
-          <h2 className="text-xl font-medium text-ink">Surgeon & OR Selection</h2>
+          <h2 className="text-xl font-medium text-ink">Surgeon &amp; OR Selection</h2>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <SelectField
             id="surgeonId"
-            label="Select Surgeon"
-            options={[{ label: 'Choose a surgeon', value: '' }, ...doctors.map((doctor) => ({
-              label: `${doctor.name} (${doctor.specialization})`,
-              value: doctor.id,
-            }))]}
+            label="Select Surgeon (optional)"
+            options={[
+              { label: 'Any available surgeon', value: '' },
+              ...doctors.map((doctor) => ({
+                label: `${doctor.name} (${doctor.specialization})`,
+                value: doctor.id,
+              })),
+            ]}
             value={formData.surgeonId}
             onChange={(event) => onUpdateField('surgeonId', event.target.value)}
             aria-invalid={Boolean(fieldErrors.surgeonId)}
@@ -150,11 +156,14 @@ function SchedulerFormSection({
           <div>
             <SelectField
               id="roomId"
-              label="Preferred Room"
-              options={[{ label: 'Choose a room', value: '' }, ...rooms.map((room) => ({
-                label: `${room.name} (${room.wing})`,
-                value: room.id,
-              }))]}
+              label="Preferred Room (optional)"
+              options={[
+                { label: 'Any available room', value: '' },
+                ...rooms.map((room) => ({
+                  label: `${room.name} (${room.wing})`,
+                  value: room.id,
+                })),
+              ]}
               value={formData.roomId}
               onChange={(event) => onUpdateField('roomId', event.target.value)}
               aria-invalid={Boolean(fieldErrors.roomId)}
@@ -174,6 +183,7 @@ function SchedulerFormSection({
         </div>
       </SurfaceCard>
 
+      {/* Equipment Requirements */}
       <SurfaceCard className="p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="h-8 w-1 rounded-full bg-brand-600" />
@@ -181,31 +191,6 @@ function SchedulerFormSection({
         </div>
         <CheckboxGrid label="Multi Select" items={equipment} value={formData.equipment} onChange={onToggleEquipment} />
         {fieldErrors.equipment ? <p className="mt-2 text-sm text-rose-600">{fieldErrors.equipment}</p> : null}
-      </SurfaceCard>
-
-      <SurfaceCard className="p-5 sm:p-6">
-        <div className="grid gap-4 lg:grid-cols-[1.5fr_0.8fr] lg:items-end">
-          <div>
-            <div className="mb-5 flex items-center gap-3">
-              <div className="h-8 w-1 rounded-full bg-brand-600" />
-              <h2 className="text-xl font-medium text-ink">AI Scheduling Configuration</h2>
-            </div>
-            <p className="max-w-2xl text-sm leading-6 text-muted">
-              Select the solver heuristic for the CSP algorithm to optimize for speed or satisfaction.
-            </p>
-          </div>
-          <SelectField
-            id="algorithm"
-            label="Algorithm Choice"
-            options={algorithmOptions}
-            value={formData.algorithm}
-            onChange={(event) => {
-              const option = algorithmOptions.find((entry) => entry.value === event.target.value)
-              onUpdateField('algorithm', event.target.value)
-              onUpdateField('algorithmLabel', option?.label ?? event.target.value)
-            }}
-          />
-        </div>
       </SurfaceCard>
     </div>
   )

@@ -13,6 +13,7 @@ export function listSchedulesController(_request, response) {
 export function createScheduleController(request, response) {
   try {
     const result = generateSchedule(request.body)
+    // result contains { schedules: [...], schedule: first, statistics: {...} }
     return successResponse(response, 'Schedule generated successfully', result, 201)
   } catch (error) {
     return errorResponse(response, error.message || 'Failed to generate schedule', error.errors || [], error.statusCode || 500)

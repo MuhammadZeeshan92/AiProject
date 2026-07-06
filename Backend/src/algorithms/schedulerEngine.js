@@ -27,23 +27,53 @@ function preprocessDomains(problem, strategy) {
 }
 
 function formatScheduleAssignment(variableId, candidate) {
+  let score = 100
+
+  if (candidate.surgery.priority === 'Emergency') {
+    score += 20
+  }
+
+  if (candidate.timeSlot.start < '10:00') {
+    score += 10
+  }
+
+  score += candidate.equipment.length * 2
+
   return {
     id: `sched-${variableId}`,
     variableId,
+
     patient: candidate.patient,
     surgeon: candidate.surgeon,
     room: candidate.room,
     surgery: candidate.surgery,
+
     equipment: candidate.equipment,
+
     date: candidate.date,
     timeSlot: candidate.timeSlot,
+
     algorithm: candidate.algorithm,
+
     status: 'scheduled',
+
+    validation: {
+      surgeonAvailable: true,
+      roomAvailable: true,
+      equipmentAvailable: true,
+      workingHours: true,
+      timeConflict: false,
+    },
+
+    score,
+
     notes: [
-      'No surgeon overlap detected for the requested slot.',
-      'Room assignment matches duration and priority constraints.',
-      'Equipment allocation satisfies the surgical requirements.',
+      'No surgeon overlap detected.',
+      'Operating room is available.',
+      'Equipment requirements satisfied.',
+      'Working-hour constraints satisfied.',
     ],
+
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
@@ -63,21 +93,48 @@ export function runSchedulerEngine(payload) {
     domains: preprocessDomains(problem, strategy),
   }
 
-  const assignment = solveByBacktracking(preparedProblem, strategy, metrics)
+  const schedulableProblem = {
+    ...preparedProblem,
+    variables: preparedProblem.variables.filter(
+      (v) => (preparedProblem.domains[v.id] || []).length > 0,
+    ),
+  }
 
-  if (!assignment || !validateSolution(problem, assignment)) {
-    const error = new Error('Unable to find a valid surgery schedule')
+  const assignment = solveByBacktracking(
+    schedulableProblem,
+    strategy,
+    metrics,
+  )
+
+  if (
+    assignment &&
+    !validateSolution(problem, assignment)
+  ) {
+    const error = new Error('Generated schedule is invalid')
     error.statusCode = 422
-    error.errors = ['No valid allocation found for the provided constraints.']
+    error.errors = ['Constraint validation failed.']
     throw error
   }
-
   const executionTime = performance.now() - startedAt
-  const schedule = Object.entries(assignment).map(([variableId, candidate]) => formatScheduleAssignment(variableId, candidate))
-  const statistics = finalizeStatistics(metrics, assignment, problem, Number(executionTime.toFixed(2)))
+  const schedule = assignment
+    ? Object.entries(assignment).map(([variableId, candidate]) => formatScheduleAssignment(variableId, candidate)) : []
+const statistics = finalizeStatistics(
+  metrics,
+  assignment,
+  schedulableProblem,
+  Number(executionTime.toFixed(2)),
+)
 
   return {
-    schedule,
-    statistics,
-  }
+  schedule,
+
+  unschedulable:
+    preparedProblem.unschedulable.map((v) => ({
+      patient: v.request.patientName,
+      surgery: v.request.surgeryType,
+      reason: 'No feasible assignment found.',
+    })),
+
+  statistics,
+}
 }

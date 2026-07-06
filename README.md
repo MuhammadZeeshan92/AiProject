@@ -1,16 +1,21 @@
-# SmartOR AI – Surgery Scheduling with CSP Solver
+# SmartOR AI – Multi-Surgery CSP Scheduler
 
 ## 📖 Project Overview
 
-**SmartOR AI** is a full‑stack application that solves the classic **surgery scheduling problem** using a **Constraint Satisfaction Problem (CSP)** approach.  It combines a lightweight **React + Vite** frontend with a **Node/Express** backend that implements a suite of CSP heuristics:
+**SmartOR AI** is a full-stack application that schedules **multiple surgeries simultaneously** using a true **Constraint Satisfaction Problem (CSP)** solver.
 
-- **MRV (Minimum Remaining Values)** – picks the variable with the fewest legal values.
-- **Degree Heuristic** – breaks MRV ties by selecting the variable that is involved in the most constraints.
-- **LCV (Least Constraining Value)** – orders domain values to keep the search space as large as possible.
-- **Forward Checking** – eliminates values from neighboring domains after each assignment.
-- **Backtracking** – systematic depth‑first search with the above heuristics.
+The user adds multiple patients, surgeries, doctors, and operating rooms via the UI. The CSP engine assigns every surgery to a `(Surgeon, Operating Room, Time Slot)` triple that satisfies all hard constraints and produces a conflict-free schedule.
 
-The backend also contains a **scheduler engine** that builds a CSP **problem instance** from doctors, operating rooms, equipment, and patient surgeries, then returns a feasible schedule (or reports failure).
+### CSP Heuristics Applied
+
+| Order | Heuristic | Purpose |
+|-------|-----------|---------|
+| 1 | **MRV** (Minimum Remaining Values) | Pick the surgery with the fewest feasible assignments first |
+| 2 | **Degree Heuristic** | Break MRV ties by choosing the surgery involved in the most constraints |
+| 3 | **LCV** (Least Constraining Value) | Order values so the chosen assignment eliminates the fewest options for other surgeries |
+| 4 | **Forward Checking** | After each assignment, prune incompatible values from neighbouring domains |
+| 5 | **Backtracking** | Depth-first search; backs up when a domain becomes empty |
+| 6 | **AC-3** *(optional)* | Full arc-consistency preprocessing before search begins |
 
 ---
 
@@ -18,125 +23,177 @@ The backend also contains a **scheduler engine** that builds a CSP **problem ins
 
 ```
 AiProject/
-├─ Frontend/               # React + Vite UI
-│   ├─ src/                # UI components (schedule view, form, etc.)
-│   └─ dist/               # Production build (served by backend)
+├─ Frontend/               # React + Vite (http://localhost:5173)
+│   └─ src/
+│       ├─ pages/Scheduler/SchedulerPage.jsx   ← Multi-surgery UI (main change)
+│       ├─ components/scheduler/
+│       │   ├─ SchedulerFormSection.jsx         ← Patient / surgery staging form
+│       │   └─ SchedulerResultPanel.jsx         ← Renders all scheduled surgeries
+│       ├─ constants/schedulerOptions.js        ← Form defaults + algorithm list
+│       └─ services/scheduleService.js          ← API wrapper
 │
-├─ Backend/                # Express server
-│   ├─ src/
-│   │   ├─ algorithms/     # CSP heuristics (mrv.js, lcv.js, …)
-│   │   ├─ models/         # Mongoose‑like data models (Doctor, Patient, …)
-│   │   ├─ middleware/     # request logging, error handling
-│   │   ├─ routes/         # API endpoints (/api/schedule, /api/patients)
-│   │   └─ app.js          # Express app wiring
-│   └─ server.js           # Entry point (port, env)
+├─ Backend/                # Express (http://localhost:5000)
+│   └─ src/
+│       ├─ algorithms/
+│       │   ├─ problemBuilder.js    ← Builds CSP from payload (dynamic, not static)
+│       │   ├─ schedulerEngine.js   ← Orchestrates the full CSP pipeline
+│       │   ├─ backtracking.js      ← Recursive search + heuristic dispatch
+│       │   ├─ mrv.js               ← Minimum Remaining Values
+│       │   ├─ degreeHeuristic.js   ← Degree tie-breaker
+│       │   ├─ lcv.js               ← Least Constraining Value ordering
+│       │   ├─ forwardChecking.js   ← Domain pruning after assignment
+│       │   ├─ ac3.js               ← Arc-Consistency 3
+│       │   └─ constraints.js       ← All hard-constraint functions
+│       ├─ services/scheduleService.js  ← Returns ALL scheduled surgeries
+│       ├─ validators/inputValidator.js ← Accepts multi-surgery payload
+│       └─ data/                    ← Seed data (fallback doctors/rooms)
 │
-└─ README.md               # ← You are reading it now!
+└─ README.md
 ```
 
-### Frontend
-- Built with **React** and **Vite** for fast HMR.
-- Uses the backend API (`/api/schedule`) to submit a list of surgeries and retrieve a schedule.
-- No special UI libraries – vanilla CSS with a modern, glass‑morphism theme (see `src/App.css`).
-
-### Backend
-- **Express** server (`src/app.js`).
-- All CSP logic lives under `src/algorithms/`.
-- The central **`problemBuilder.js`** translates raw data (doctors, rooms, surgeries) into a CSP **`problem`** object:
-  - `variables` – each surgery to schedule.
-  - `domains` – possible time‑slot assignments for that surgery.
-  - `graph` – adjacency map for constraint propagation.
-- Heuristics are imported by the **`schedulerEngine.js`** which runs the search.
-
 ---
 
-## ⚙️ How the CSP Solver Works
+## ⚙️ How the CSP Solver Works (end-to-end)
 
-1. **Problem Construction** (`problemBuilder.js`)
-   - Generates a domain for every surgery (all feasible time slots respecting doctor/room working hours, equipment, etc.).
-   - Builds a constraint graph where an edge exists if two surgeries share a doctor, a room, or equipment.
-2. **Initial Assignment** – starts empty.
-3. **Variable Selection** – `chooseMostRestrictedVariable` (MRV) picks the surgery with the smallest remaining domain.  If several are tied, the **Degree Heuristic** chooses the one that participates in the most constraints.
-4. **Value Ordering** – `leastConstrainingValue.js` sorts the domain values so that choosing a value eliminates the fewest options for neighbours.
-5. **Forward Checking** – after a tentative assignment, `forwardChecking.js` prunes inconsistent values from neighbour domains.
-6. **Backtracking Search** – recursively assigns variables, back‑tracking when a domain becomes empty.  The combination of MRV, Degree, LCV and Forward Checking drastically reduces the search tree.
-7. **Validation** – `constraints.js` contains hard‑constraint helpers (`hasDoctorAvailability`, `respectsSpecialization`, `hasNoOverlap`, …).  After a full assignment, `validateCompleteAssignment` ensures every hard constraint holds.
+### 1. User Input
+The UI collects:
+- **Multiple surgeries** (patient name, surgery type, duration, priority, equipment, preferred date/time, optional surgeon/room preference)
+- **Custom doctors** (name, specialization, working hours) — these **add to** the seed doctors, they don't replace them
+- **Custom rooms** (room number, equipment list) — same additive approach
+- **Algorithm** selection (global, applies to all surgeries)
 
-### Key Helper Modules
-| Module | Purpose |
-|--------|---------|
-| `cspHelpers.js` | Clone domains/assignments, compute unassigned variables, conflict counts. |
-| `mrv.js` | Implements MRV + tie‑breaking with Degree Heuristic. |
-| `degreeHeuristic.js` | Calculates how many constraints a variable participates in. |
-| `lcv.js` | Orders values by the number of domain reductions they cause. |
-| `forwardChecking.js` | Prunes neighbour domains after each assignment. |
-| `schedulerEngine.js` | Orchestrates the search and returns the final schedule. |
+### 2. Payload Sent to Backend
+```json
+{
+  "doctors":   [{ "id": "doc-1001", "name": "Dr. Aris Thorne", "specialization": "General Surgery", "availability": true, "workingHours": { "start": "07:00", "end": "15:00" } }],
+  "rooms":     [{ "id": "room-4001", "roomNumber": "OR-01", "equipment": ["Heart Monitor", "Anesthesia Machine"], "availability": true, "workingHours": { "start": "07:00", "end": "19:00" } }],
+  "patients":  [{ "id": "p1", "name": "Jane Doe", "age": 45 }],
+  "surgeries": [
+    { "patientId": "p1", "patientName": "Jane Doe", "surgeryType": "Laparoscopic Appendectomy", "estimatedDuration": 90, "priority": "Urgent", "equipment": ["Heart Monitor", "Anesthesia Machine"], "preferredDate": "2026-08-01", "preferredTime": "09:00" }
+  ],
+  "algorithm": "mrv"
+}
+```
 
----
+### 3. Problem Construction (`problemBuilder.js`)
+- Creates one **CSP variable** per surgery request.
+- For each variable builds a **domain** = cross-product of feasible `(doctor, room, timeSlot)` triples that pass all hard constraints against already-booked schedules.
+- Builds a **constraint graph**: an edge between two variables means at least one pair of their domain values would conflict (shared surgeon, room, or equipment at the same time).
+- **Priority-sorts** variables so Emergency surgeries are tackled first (better MRV starting point).
 
-## 🚀 Getting Started
+### 4. Search (`backtracking.js`)
+```
+While unassigned variables remain:
+  1. Select variable  → MRV (smallest domain), tie → Degree (most edges)
+  2. Order values     → LCV (fewest removals from neighbour domains)
+  3. Assign value     → if compatible with current assignment
+  4. Propagate        → Forward Checking prunes neighbour domains
+  5. If domain empty  → Backtrack
+  6. Recurse
+```
 
-1. **Clone the repo**
-   ```bash
-   git clone <repo‑url>
-   cd AiProject
-   ```
-2. **Install dependencies** (both frontend and backend)
-   ```bash
-   # Backend
-   cd Backend && npm install
+### 5. Validation (`constraints.js → validateCompleteAssignment`)
+After a complete assignment every pair of scheduled surgeries is re-checked:
+- No shared surgeon at the same time
+- No shared room at the same time
+- No shared equipment at the same time
+- All hard constraints satisfied individually
 
-   # Frontend
-   cd ../Frontend && npm install
-   ```
-3. **Create a `.env` file** (both folders) with at least:
-   ```
-   PORT=5000            # Backend port
-   CORS_ORIGIN=http://localhost:5173   # Frontend dev server
-   ```
-4. **Run the backend**
-   ```bash
-   npm run dev   # (or node server.js if you prefer)
-   ```
-5. **Run the frontend**
-   ```bash
-   npm run dev   # Vite dev server, usually http://localhost:5173
-   ```
-6. Open the UI, populate **doctors, rooms, equipment, and patients** (or use the provided seed data in `Backend/src/data/`).  Click **"Generate Schedule"** and the CSP engine will return a feasible timetable.
+### 6. Response
+```json
+{
+  "schedules": [
+    { "patient": {...}, "surgeon": {...}, "room": {...}, "timeSlot": {...}, "equipment": [...], "notes": [...] },
+    { "patient": {...}, "surgeon": {...}, "room": {...}, "timeSlot": {...}, "equipment": [...], "notes": [...] }
+  ],
+  "statistics": {
+    "algorithmUsed": "mrv",
+    "executionTime": 12.4,
+    "nodesExplored": 47,
+    "backtracks": 3,
+    ...
+  }
+}
+```
 
 ---
 
 ## ❓ FAQ
 
-### Do I need to write an actual patient name or any personal information?
-- **No.** The scheduler only cares about **identifiers** (e.g., `patientId`, `doctorId`) and the **required surgery duration/equipment**.  You can use dummy names like `John Doe` or `Patient‑001` for testing.  In a production deployment you would replace the seed data with real patient records from your database.
+### What patient information do I need to enter?
+Only what is needed by the CSP solver:
+| Field | Required? | Notes |
+|-------|-----------|-------|
+| Full Name | Yes | Any name, e.g. `Jane Doe` or `Patient-001` |
+| Patient ID | Yes | Any unique string, e.g. `PX-001` |
+| Age | Yes | Used for logging only, not a constraint |
+| Medical Condition | Yes | Free text |
+| Surgery Type | Yes | Drives the catalog lookup for specialization / equipment |
+| Duration (minutes) | Yes | Used to fit the surgery into a valid time slot |
+| Priority | Yes | `Routine / Urgent / Emergency` |
+| Preferred Date | Yes | Used to determine which date to schedule on |
+| Preferred Time | Yes | Soft preference; CSP may pick a nearby slot |
+| Surgeon (optional) | No | Leave blank = CSP picks the best available surgeon |
+| Room (optional) | No | Leave blank = CSP picks the best available room |
+| Equipment | Yes | Must match what the surgery type requires |
 
-### What data must be supplied for a new surgery?
-| Field | Description |
-|-------|-------------|
-| `patient` | Reference to a patient object (id & optional name). |
-| `surgeon` | Doctor object with `availability` and `workingHours`. |
-| `room`   | OperatingRoom object with its own working hours and equipment list. |
-| `surgery`| Object containing `requiredSpecialization`, `durationMinutes`, and any extra `equipment`. |
-| `timeSlot` (optional) | If you already have a preferred slot, you can pre‑fill it; otherwise the CSP will decide. |
+### Do I need to add doctors and rooms manually?
+**No.** The seed data (`Backend/src/data/doctors.js` and `operatingRooms.js`) is automatically loaded and used. The "Additional Doctors" and "Additional Rooms" sections let you *add more* on top of the seed data.
 
-### How are the heuristics composed?
-1. **Variable selection** → MRV (minimum remaining values).
-2. **Tie‑break** → Degree Heuristic (most constraints).
-3. **Value ordering** → LCV (least constraining value).
-4. **Propagation** → Forward Checking after each assignment.
-5. **Search** → Classic depth‑first backtracking.
+### How do I schedule multiple surgeries?
+1. Fill in the patient/surgery form.
+2. Click **"Add to Surgery List"** — the surgery is staged.
+3. Repeat for every surgery.
+4. Click **"Generate AI Schedule"** — all staged surgeries are sent together.
 
-These layers work together to dramatically prune impossible branches and usually find a schedule in milliseconds for realistic datasets.
+### What is the difference between the algorithms?
+| Algorithm | When to use |
+|-----------|-------------|
+| MRV | Best general-purpose choice; fast for most datasets |
+| Backtracking | Pure depth-first without heuristics; correct but slower |
+| Forward Checking | Good for densely-constrained problems |
+| Constraint Propagation | Most thorough; uses AC-3 + forward checking + LCV |
 
 ---
 
-## 📚 Further Reading
-- **`src/algorithms/README.md`** – contains brief docs for each heuristic.
-- **`src/algorithms/problemBuilder.js`** – see how the CSP instance is built.
-- **`src/algorithms/schedulerEngine.js`** – the entry point for the solver.
+## 🚀 Getting Started
 
-Feel free to explore the code, add new constraints (e.g., emergency surgeries), or plug in a different search strategy.
+```bash
+# 1. Install dependencies
+cd Backend  && npm install
+cd ../Frontend && npm install
+
+# 2. Configure environment (copy .env.example or create .env)
+# Backend/.env
+PORT=5000
+CORS_ORIGIN=http://localhost:5173
+
+# Frontend/.env
+VITE_API_BASE_URL=http://localhost:5000/api
+
+# 3. Start backend
+cd Backend && npm start        # http://localhost:5000
+
+# 4. Start frontend
+cd Frontend && npm run dev     # http://localhost:5173
+```
+
+Open the scheduler at `http://localhost:5173/schedule`, add at least one surgery, then click **Generate AI Schedule**.
+
+---
+
+## 📂 Key Files Reference
+
+| File | Role |
+|------|------|
+| `Backend/src/algorithms/problemBuilder.js` | Converts payload into CSP problem (variables, domains, graph) |
+| `Backend/src/algorithms/schedulerEngine.js` | Entry point: builds problem → runs search → validates → returns schedule |
+| `Backend/src/algorithms/backtracking.js` | Recursive search dispatching MRV, Degree, LCV, Forward Checking |
+| `Backend/src/algorithms/constraints.js` | All 11 hard-constraint functions + conflict detection |
+| `Backend/src/validators/inputValidator.js` | Validates both multi-surgery and legacy single-surgery payloads |
+| `Backend/src/services/scheduleService.js` | Calls engine, stores and returns **all** scheduled surgeries |
+| `Frontend/src/pages/Scheduler/SchedulerPage.jsx` | Multi-surgery UI: doctor list, room list, surgery list, generate button |
+| `Frontend/src/components/scheduler/SchedulerResultPanel.jsx` | Renders one result card per scheduled surgery |
 
 ---
 
