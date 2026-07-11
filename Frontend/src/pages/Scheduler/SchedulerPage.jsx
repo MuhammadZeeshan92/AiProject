@@ -115,6 +115,43 @@ function RoomListItem({ room, index, onRemove }) {
   )
 }
 
+const testCases = {
+  case1: [
+    {
+      patientName: 'Ali Hassan',
+      patientId: 'P001',
+      gender: 'Male',
+      age: '32',
+      medicalCondition: 'Appendicitis',
+      surgeryType: 'Laparoscopic Appendectomy',
+      priority: 'Urgent',
+      estimatedDuration: '90',
+      equipment: ['Heart Monitor', 'Anesthesia Machine'],
+      preferredDate: new Date(Date.now() + 86400000)
+        .toISOString()
+        .split('T')[0],
+      preferredTime: '08:00',
+      assistantSurgeon: 'Dr. Ahmed',
+    },
+    {
+      patientName: 'Sara Khan',
+      patientId: 'P002',
+      gender: 'Female',
+      age: '45',
+      medicalCondition: 'Knee Injury',
+      surgeryType: 'Knee Arthroscopy',
+      priority: 'Routine',
+      estimatedDuration: '120',
+      equipment: ['CT Scanner', 'Ventilator'],
+      preferredDate: new Date(Date.now() + 86400000)
+        .toISOString()
+        .split('T')[0],
+      preferredTime: '09:00',
+      assistantSurgeon: 'Dr. Bilal',
+    },
+  ],
+}
+
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
@@ -145,6 +182,20 @@ function SchedulerPage() {
 
   // ── Algorithm selection (global, shared across all surgeries) ────────────
   const [algorithm, setAlgorithm] = useState(algorithmOptions[0].value)
+
+  const loadTestCase = (name) => {
+    const surgeries = testCases[name]
+
+    setSurgeryList(
+      surgeries.map((s) => ({
+        ...s,
+        _uid: uid(),
+        algorithm,
+      })),
+    )
+
+    setSubmission(initialState)
+  }
 
   // ── Load seed data ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -218,8 +269,8 @@ function SchedulerPage() {
 
   // ── Remove helpers ─────────────────────────────────────────────────────────
   const removeSurgery = (_uid) => setSurgeryList((cur) => cur.filter((s) => s._uid !== _uid))
-  const removeDoctor  = (_uid) => setDoctorList((cur) => cur.filter((d) => d._uid !== _uid))
-  const removeRoom    = (_uid) => setRoomList((cur) => cur.filter((r) => r._uid !== _uid))
+  const removeDoctor = (_uid) => setDoctorList((cur) => cur.filter((d) => d._uid !== _uid))
+  const removeRoom = (_uid) => setRoomList((cur) => cur.filter((r) => r._uid !== _uid))
 
   // ── Add doctor ─────────────────────────────────────────────────────────────
   const handleAddDoctor = () => {
@@ -347,17 +398,17 @@ function SchedulerPage() {
 
       const response = await createSchedule(payload)
       setSubmission({
-  status: 'success',
-  error: '',
-  successMessage: response.message,
-  schedules:
-    response.data.schedules ||
-    (response.data.schedule ? [response.data.schedule] : []),
-  schedule: response.data.schedule,
-  unschedulable: response.data.unschedulable || [],
-  statistics: response.data.statistics,
-unschedulable: response.data.unschedulable || [],
-})
+        status: 'success',
+        error: '',
+        successMessage: response.message,
+        schedules:
+          response.data.schedules ||
+          (response.data.schedule ? [response.data.schedule] : []),
+        schedule: response.data.schedule,
+        unschedulable: response.data.unschedulable || [],
+        statistics: response.data.statistics,
+        unschedulable: response.data.unschedulable || [],
+      })
     } catch (error) {
       const errorMessage = getApiErrorMessage(
         error,
@@ -546,6 +597,18 @@ unschedulable: response.data.unschedulable || [],
               </div>
             </SurfaceCard>
           )}
+
+          <SurfaceCard className="mb-6 p-5">
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => loadTestCase('case1')}
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+              >
+                Load Test Case 1
+              </button>
+            </div>
+          </SurfaceCard>
 
           {/* ── SURGERY STAGING FORM (existing SchedulerFormSection) ──────── */}
           <div className="space-y-6">

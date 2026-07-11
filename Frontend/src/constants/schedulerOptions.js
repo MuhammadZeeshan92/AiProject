@@ -40,9 +40,70 @@ export const algorithmOptions = [
   },
 ]
 
+// backtracking
+// {
+//   useMRV: false,
+//   useDegree: false,
+//   useLCV: false,
+//   useForwardChecking: false,
+//   useAC3: false,
+// }
+
+// Uses only:
+
+// ✅ Backtracking
+// forward-checking
+// {
+//   useMRV: false,
+//   useDegree: false,
+//   useLCV: false,
+//   useForwardChecking: true,
+//   useAC3: false,
+// }
+
+// Uses:
+
+// ✅ Backtracking
+// ✅ Forward Checking
+// mrv
+// {
+//   useMRV: true,
+//   useDegree: false,
+//   useLCV: false,
+//   useForwardChecking: false,
+//   useAC3: false,
+// }
+
+// Uses:
+
+// ✅ Backtracking
+// ✅ MRV
+
+// Only MRV is enabled. Degree and LCV are not used.
+
+// constraint-propagation
+// {
+//   useMRV: true,
+//   useDegree: true,
+//   useLCV: true,
+//   useForwardChecking: true,
+//   useAC3: true,
+// }
+
+// Uses:
+
+// ✅ Backtracking
+// ✅ MRV
+// ✅ Degree Heuristic
+// ✅ LCV
+// ✅ Forward Checking
+// ✅ AC-3
+
+// Everything is enabled.
+
 export const defaultSchedulerForm = {
   patientName: '',
-  patientId: '',
+  patientId: '',  
   age: '',
   gender: genderOptions[0].value,
   medicalCondition: '',
